@@ -7,6 +7,7 @@ from frappe.defaults import get_user_default
 from frappe.utils import cint
 
 import erpnext.accounts.utils
+from erpnext.accounts.cash_basis import get_cash_method_countries
 from erpnext.accounts.default_accounts import get_purposes
 from erpnext.stock.doctype.price_list.price_list import is_price_list_enabled
 
@@ -17,6 +18,7 @@ BOOT_COMPANY_FIELDS = (
 	"default_letter_head",
 	"default_letter_head_report",
 	"enable_perpetual_inventory",
+	"accounting_method",
 )
 READABLE_COMPANY_FIELDS = (
 	"name",
@@ -93,6 +95,7 @@ def boot_session(bootinfo):
 			"Accounts Settings", "default_ageing_range"
 		)
 		bootinfo.sysdefaults.repost_allowed_doctypes = frappe.get_hooks("repost_allowed_doctypes")
+		bootinfo.sysdefaults.cash_method_countries = get_cash_method_countries()
 
 
 def get_boot_companies():

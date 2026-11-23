@@ -55,6 +55,8 @@ STOCK_RECEIVED_BUT_NOT_BILLED = "STOCK_RECEIVED_BUT_NOT_BILLED"
 STOCK_DELIVERED_BUT_NOT_BILLED = "STOCK_DELIVERED_BUT_NOT_BILLED"
 PROVISIONAL = "PROVISIONAL"
 OPERATING_COST = "OPERATING_COST"
+UNAPPLIED_CASH_RECEIPTS = "UNAPPLIED_CASH_RECEIPTS"
+UNAPPLIED_CASH_PAYMENTS = "UNAPPLIED_CASH_PAYMENTS"
 
 
 @dataclass(frozen=True)
@@ -322,6 +324,19 @@ DEFAULT_ACCOUNT_PURPOSES = [
 		label=N_("Default Operating Cost Account"),
 		filters={"root_type": "Expense"},
 		fieldname="default_operating_cost_account",
+	),
+	# Cash basis (frappe/erpnext#68994, applied in our purpose registry instead of the old hard-coded lists)
+	DefaultAccountPurpose(
+		key=UNAPPLIED_CASH_RECEIPTS,
+		label=N_("Unapplied Cash Receipts Account"),
+		filters={"root_type": "Income"},
+		fieldname="unapplied_cash_receipts_account",
+	),
+	DefaultAccountPurpose(
+		key=UNAPPLIED_CASH_PAYMENTS,
+		label=N_("Unapplied Cash Payments Account"),
+		filters={"root_type": "Expense"},
+		fieldname="unapplied_cash_payments_account",
 	),
 ]
 
