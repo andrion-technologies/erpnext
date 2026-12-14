@@ -391,10 +391,20 @@ def get_settlement_events(company, to_date, from_date=None) -> list[dict]:
 				"amount_in_account_currency": event.amount,
 				"cash_date": getdate(event.cash_date),
 				"recognition_date": event.recognition_date,
-				"settlement_class": get_settlement_class(event.weight),
+				"settlement_class": get_settlement_class(cash_weight(event)),
 			}
 		)
 	return events
+
+
+def cash_weight(event) -> float:
+	"""The part of the settlement that is cash. Andrion R1: a link settlement can be recognised
+	(an applied credit memo) without being cash, so for a link the class follows the cash used."""
+	if not event.settler.is_link:
+		return event.weight
+	if not event.amount_company:
+		return 0.0
+	return min(max(event.consumed / event.amount_company, 0.0), 1.0)
 
 
 def get_settlement_class(weight: float) -> str:
