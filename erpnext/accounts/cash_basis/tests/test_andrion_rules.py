@@ -136,3 +136,23 @@ class TestAndrionCashRules(CashBasisTestCase):
 		self.assertNotIn(invoice.name, self.exception_reasons())
 		self.assert_balances("2026-03-31", cash={SALES: 0})
 		self.assert_balances("2026-04-30", cash={SALES: -100})
+
+	def test_r6_each_payment_is_split_and_rounded_on_its_own(self):
+		"""R6: QuickBooks splits each payment over an invoice's lines and rounds that payment's
+		shares on their own (the last line takes the cent). Rounding a running total instead moves
+		a cent between lines and years. An invoice of 1,238.50 and -123.85,
+		paid 200, 215, 100, 100, 200: QuickBooks books 222.22 and -22.22 for the fifth payment."""
+		from erpnext.accounts.cash_basis.tests.vouchers import pay
+		from erpnext.tests.utils import change_settings
+
+		with change_settings("Selling Settings", {"allow_negative_rates_for_items": 1}):
+			invoice = make_sales_invoice("2026-01-02", [line(1238.5), line(-123.85, account=SERVICE)])
+		for date, amount in (("2026-02-01", 200), ("2026-03-01", 215), ("2026-04-01", 100), ("2026-05-01", 100)):
+			pay(invoice, date, amount)
+		pay(invoice, "2026-06-15", 200)
+		self.assert_balances("2026-06-30", from_date="2026-06-01", cash={SALES: -222.22, SERVICE: 22.22})
+		self.assert_balances("2026-06-30", cash={SALES: -905.55, SERVICE: 90.55})
+		pay(invoice, "2026-07-01", 299.65)
+		# Fully paid: the last payment takes what is left, so each line is whole.
+		self.assert_balances("2026-07-31", cash={SALES: -1238.5, SERVICE: 123.85})
+

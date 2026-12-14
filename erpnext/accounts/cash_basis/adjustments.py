@@ -89,19 +89,29 @@ class AdjustmentBuilder:
 	def add_recognition(self, obligation, events):
 		"""Rule 2: recognise the lines in proportion to the cash settled.
 
-		Each target is the rounded cumulative amount, not a sum of rounded parts. When the cash
-		settled reaches the base, the target is the line itself, so no rounding remainder stays.
+		Andrion R6: each settlement's shares are rounded on their own (the last line takes the
+		cent), as QuickBooks does. When the cash settled reaches the base, the target is the line
+		itself, so no rounding remainder stays.
 		"""
 		weighted = 0.0
 		recognised = defaultdict(float)
+		precision = self.ctx.precision
 		for event in events:
-			weighted += event.amount * event.weight
-			ratio = weighted / obligation.base
-			for line in obligation.lines:
-				target = flt(line.amount * ratio, self.ctx.precision)
+			part = event.amount * event.weight
+			weighted += part
+			# Andrion R6 (second-brain#566): as QuickBooks does, each settlement is split over the
+			# lines and rounded on its own, the last line taking the cent; the settlement that
+			# completes the obligation takes what is left of each line.
+			settled = abs(weighted - obligation.base) <= self.ctx.precision_tolerance
+			raw = [line.amount * part / obligation.base for line in obligation.lines]
+			shares = [flt(x, precision) for x in raw]
+			if shares:
+				shares[-1] = flt(flt(sum(raw), precision) - sum(shares[:-1]), precision)
+			for line, share in zip(obligation.lines, shares):
 				# Two deferred lines can share the deferred account, so the identity is both keys.
 				identity = (line.key, line.recognition_key)
-				delta = flt(target - recognised[identity], self.ctx.precision)
+				target = flt(line.amount, precision) if settled else flt(recognised[identity] + share, precision)
+				delta = flt(target - recognised[identity], precision)
 				if not delta:
 					continue
 				recognised[identity] = target
