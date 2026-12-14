@@ -80,3 +80,40 @@ class TestAndrionCashRules(CashBasisTestCase):
 		self.assert_balances("2026-04-30", from_date="2026-04-01", cash={SERVICE: 0})
 		self.assert_balances("2026-04-30", cash={SERVICE: -100, DEBTORS: 0})
 		self.assert_invariants("2026-04-30")
+
+	def test_r4_credit_memo_applied_to_a_journal_entry_receivable_is_a_settlement(self):
+		"""R4: QuickBooks counts a credit memo applied to a receivable that came from a journal
+		entry on the date it is applied: its own lines, and the receivable closes."""
+		journal = make_journal_entry(
+			"2026-03-01",
+			[
+				{"account": DEBTORS, "debit": 100, "party_type": "Customer", "party": CUSTOMER},
+				{"account": SERVICE, "credit": 100},
+			],
+		)
+		credit_memo = make_sales_invoice("2026-04-01", [line(-100, qty=-1)], is_return=1)
+		self.assert_balances("2026-04-05", cash={SERVICE: -100, SALES: 0, DEBTORS: 100})
+		make_journal_entry(
+			"2026-04-10",
+			[
+				{
+					"account": DEBTORS,
+					"credit": 100,
+					"party_type": "Customer",
+					"party": CUSTOMER,
+					"reference_type": "Journal Entry",
+					"reference_name": journal.name,
+				},
+				{
+					"account": DEBTORS,
+					"debit": 100,
+					"party_type": "Customer",
+					"party": CUSTOMER,
+					"reference_type": "Sales Invoice",
+					"reference_name": credit_memo.name,
+				},
+			],
+		)
+		self.assert_balances("2026-04-30", from_date="2026-04-06", cash={SALES: 100, SERVICE: 0})
+		self.assert_balances("2026-04-30", cash={SERVICE: -100, SALES: 100, DEBTORS: 0})
+		self.assert_invariants("2026-04-30")
