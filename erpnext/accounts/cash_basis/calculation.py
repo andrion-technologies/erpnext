@@ -182,7 +182,10 @@ class CashBasisCalculation:
 			if voucher_type not in OBLIGATION_VOUCHER_TYPES:
 				continue
 			gl_rows = self.ctx.gl_rows.get(key, [])
-			if voucher_type == "Journal Entry" and voucher_no in self.ctx.payment_journals:
+			# Andrion R3 (second-brain#566): a Journal Entry is never an obligation. QuickBooks' cash
+			# basis keeps a journal entry to A/R or A/P as posted: its lines on its own date, its
+			# open amount on the cash balance sheet, and a payment of it moves only cash and the party.
+			if voucher_type == "Journal Entry":
 				continue
 			obligation = builder.build(voucher_type, voucher_no, rows, gl_rows)
 			if obligation:

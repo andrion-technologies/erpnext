@@ -139,7 +139,8 @@ class TestCashBasisGeneralLedger(ReportTestCase):
 
 	def test_journal_entry_with_two_rates_on_one_account(self):
 		# Open point 10. 100 EUR at 1.10 and 100 EUR at 1.20, both for one customer: 230 USD.
-		# The account currency of the deferral is 200 EUR, at the weighted rate, not the last.
+		# Andrion R3: a journal entry stays as posted on the cash basis, so it has no deferral
+		# rows in either currency.
 		eur = acc("Debtors EUR")
 		party = {"party_type": "Customer", "party": "_Test Cash Basis EUR Customer"}
 		journal = make_journal_entry(
@@ -157,8 +158,7 @@ class TestCashBasisGeneralLedger(ReportTestCase):
 			for r in result[1]
 			if r and r.get("cash_basis_adjustment") and r.get("voucher_no") == journal.name
 		]
-		self.assertTrue(rows)
-		self.assertEqual(sum(flt(r["credit_in_account_currency"]) for r in rows), 200)
+		self.assertEqual(rows, [])
 
 	def test_journal_entry_that_applies_a_foreign_currency_advance(self):
 		# Review of batch 2. A Journal Entry moves an unapplied EUR advance of 100 to an invoice:

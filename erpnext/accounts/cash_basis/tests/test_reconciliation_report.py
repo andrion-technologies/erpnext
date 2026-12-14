@@ -28,6 +28,27 @@ DEBTORS = acc("Debtors")
 YEAR = ("2026-01-01", "2026-12-31")
 
 
+
+def mixed_settlement(posting_date):
+	"""An exception for the review: one Journal Entry settles an invoice with a bank row and a
+	write-off row (Andrion R3 took the two-party journal entry out of the exceptions)."""
+	invoice = make_sales_invoice(posting_date, [line(100)])
+	return make_journal_entry(
+		posting_date,
+		[
+			{
+				"account": DEBTORS,
+				"credit": 100,
+				"party_type": "Customer",
+				"party": CUSTOMER,
+				"reference_type": "Sales Invoice",
+				"reference_name": invoice.name,
+			},
+			{"account": acc("Cash"), "debit": 90},
+			{"account": acc("Write Off"), "debit": 10},
+		],
+	)
+
 class TestCashBasisReconciliation(ReportTestCase):
 	def reconciliation(self, from_date=YEAR[0], to_date=YEAR[1]):
 		filters = frappe._dict(company=US_COMPANY, from_date=from_date, to_date=to_date)
@@ -95,19 +116,13 @@ class TestCashBasisReconciliation(ReportTestCase):
 		self.assertEqual(self.line_value(data, "Cash net profit"), -10)
 
 	def test_exceptions_are_listed_with_their_voucher(self):
-		journal = make_journal_entry(
-			"2026-03-01",
-			[
-				{"account": DEBTORS, "debit": 50, "party_type": "Customer", "party": CUSTOMER},
-				{"account": DEBTORS, "debit": 50, "party_type": "Customer", "party": CUSTOMER_2},
-				{"account": acc("Service"), "credit": 100},
-			],
-		)
+		# Andrion R3: a journal entry is not an obligation, so the exception is a mixed settlement.
+		journal = mixed_settlement("2026-03-01")
 		data = self.assert_bridge()
 		rows = [row for row in data if row.get("voucher_no")]
 		self.assertEqual(
 			[(r["voucher_no"], r["description"]) for r in rows],
-			[(journal.name, "Multiple parties")],
+			[(journal.name, "Mixed settlement")],
 		)
 		# The statements point to this report: the review line, and a Review button under it.
 		result = self.run_report(profit_and_loss_statement.execute, *YEAR)
@@ -251,14 +266,7 @@ class TestCashBasisReconciliation(ReportTestCase):
 
 	def test_message_with_two_exceptions(self):
 		for _i in range(2):
-			make_journal_entry(
-				"2026-03-01",
-				[
-					{"account": DEBTORS, "debit": 50, "party_type": "Customer", "party": CUSTOMER},
-					{"account": DEBTORS, "debit": 50, "party_type": "Customer", "party": CUSTOMER_2},
-					{"account": acc("Service"), "credit": 100},
-				],
-			)
+			mixed_settlement("2026-03-01")
 		message = self.run_report(profit_and_loss_statement.execute, *YEAR)[2]
 		self.assertIn("2 vouchers need review", message)
 		# The method is information, also when vouchers need review.

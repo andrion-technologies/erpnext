@@ -371,12 +371,23 @@ class TestCashBasisMixedCurrencyGroup(ReportTestCase):
 
 	def test_message_lists_the_exceptions_of_each_company(self):
 		abbr = ABBRS[EUR_CHILD]
+		# Andrion R3: a journal entry is not an obligation, so the exception is a mixed settlement:
+		# one Journal Entry settles an invoice of 100 with a cash row and a write-off row.
+		invoice = self.invoice(EUR_CHILD, "2026-03-01", 100)
 		journal = make_journal_entry(
 			"2026-03-01",
 			[
-				{"account": f"Debtors - {abbr}", "debit": 50, "party_type": "Customer", "party": CUSTOMER},
-				{"account": f"Debtors - {abbr}", "debit": 50, "party_type": "Customer", "party": CUSTOMER_2},
-				{"account": f"Sales - {abbr}", "credit": 100},
+				{
+					"account": f"Debtors - {abbr}",
+					"credit": 100,
+					"party_type": "Customer",
+					"party": CUSTOMER,
+					"reference_type": "Sales Invoice",
+					"reference_name": invoice.name,
+					"cost_center": f"Main - {abbr}",
+				},
+				{"account": f"Cash - {abbr}", "debit": 90, "cost_center": f"Main - {abbr}"},
+				{"account": f"Write Off - {abbr}", "debit": 10, "cost_center": f"Main - {abbr}"},
 			],
 			company=EUR_CHILD,
 		)
