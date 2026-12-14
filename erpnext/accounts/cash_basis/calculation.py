@@ -225,10 +225,9 @@ class CashBasisCalculation:
 def set_weights(events):
 	"""The part of each settlement that recognises the lines of its obligation.
 
-	A link Journal Entry has only party rows. A debit settlement is cash only to the extent that
-	it uses the cash of a payment. The rest is non-cash: with a credit obligation in the group,
-	a credit note set against the invoice, as Payment Reconciliation does. The credit side keeps
-	the difference of the two ratios (rule 4 of section 6.5).
+	A link Journal Entry has only party rows. A debit settlement recognises the part that uses the
+	cash of a payment and (Andrion R1) the part a credit obligation of the group settles; the
+	credit obligation recognises its own lines in full, on the same date.
 	"""
 	links = defaultdict(list)
 	for event in events:
@@ -242,14 +241,19 @@ def set_weights(events):
 		debits = [e for e in group if not e.obligation.is_credit]
 		credits = [e for e in group if e.obligation.is_credit]
 		debit_total = sum(e.amount for e in debits)
-		debit_ratio = sum(e.amount * e.obligation.ratio for e in debits) / debit_total if debit_total else 0.0
+		credit_total = sum(e.amount for e in credits)
+		# Andrion R1 (second-brain#566): an applied credit memo recognises, on the date it is applied,
+		# the part of the invoice it settles and its own lines, as QuickBooks' cash basis does. The
+		# totals are the same as netting the two; the accounts are not when they differ.
+		# A credit obligation's event amounts are negative: compare sizes.
+		credit_cover = min(abs(credit_total) / abs(debit_total), 1.0) if debit_total else 0.0
 		for event in debits:
 			used = event.consumed / event.amount_company if event.amount_company else 0.0
-			event.weight = min(max(used, 0.0), 1.0)
-			event.pays_cash = event.weight > 0
+			used = min(max(used, 0.0), 1.0)
+			event.weight = min(used + credit_cover, 1.0)
+			event.pays_cash = used > 0
 		for event in credits:
-			ratio = event.obligation.ratio
-			event.weight = flt(1 - debit_ratio / ratio) if debits and ratio else 1.0
+			event.weight = 1.0
 
 
 def get_cash_adjustments(
