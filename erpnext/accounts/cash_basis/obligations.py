@@ -126,6 +126,13 @@ class ObligationBuilder:
 		items = self.ctx.deferred_items.get((voucher_type, voucher_no))
 		if not self.set_deferred_rows(classes, items, bool(header and header.is_return)):
 			return fail(reasons.DEFERRED)
+		# Andrion R7 (second-brain#566): QuickBooks spreads each payment over every line of an
+		# invoice, a balance sheet line too (a customer retainer), so such a line converts like the
+		# income lines. Tax keeps the series' own treatment, and the Temporary Opening row of an
+		# opening invoice stays as posted; deferred rows were taken out above.
+		kept = [r for r in classes.balance if self.ctx.accounts[r.account].account_type in ("Tax", "Temporary")]
+		classes.convertible += [r for r in classes.balance if r not in kept]
+		classes.balance = kept
 		parties = {(r.party_type, r.party) for r in classes.party + classes.self_party}
 		accounts = {r.account for r in classes.party + classes.self_party}
 		if not parties:

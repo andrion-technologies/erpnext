@@ -156,3 +156,35 @@ class TestAndrionCashRules(CashBasisTestCase):
 		# Fully paid: the last payment takes what is left, so each line is whole.
 		self.assert_balances("2026-07-31", cash={SALES: -1238.5, SERVICE: 123.85})
 
+	def test_r7_a_balance_sheet_line_on_an_invoice_converts_like_its_income(self):
+		"""R7: QuickBooks spreads each payment over every line of an invoice, a balance sheet line
+		too (a customer retainer line, kept out of the cash balance sheet until the invoice is
+		settled). The series kept such a line as posted."""
+		import frappe
+
+		from erpnext.accounts.cash_basis.tests.fixtures import US_COMPANY
+		from erpnext.accounts.cash_basis.tests.vouchers import pay
+		from erpnext.tests.utils import change_settings
+
+		retainers = frappe.db.get_value("Account", {"company": US_COMPANY, "account_name": "Test Customer Retainers"})
+		if not retainers:
+			parent = frappe.db.get_value(
+				"Account", {"company": US_COMPANY, "account_name": "Current Liabilities", "is_group": 1}
+			)
+			retainers = (
+				frappe.get_doc(
+					{"doctype": "Account", "account_name": "Test Customer Retainers", "company": US_COMPANY, "parent_account": parent}
+				)
+				.insert()
+				.name
+			)
+		self.converted_accounts = {retainers}
+		with change_settings("Selling Settings", {"allow_negative_rates_for_items": 1}):
+			invoice = make_sales_invoice("2026-03-01", [line(1000), line(-250, account=retainers)])
+		self.assert_balances("2026-03-31", accrual={SALES: -1000, retainers: 250}, cash={SALES: 0, retainers: 0})
+		pay(invoice, "2026-04-10", 375)
+		# Half of the invoice is paid: half of each line.
+		self.assert_balances("2026-04-30", cash={SALES: -500, retainers: 125, DEBTORS: 0})
+		pay(invoice, "2026-05-10", 375)
+		self.assert_balances("2026-05-31", cash={SALES: -1000, retainers: 250, DEBTORS: 0})
+		self.assert_invariants("2026-05-31")

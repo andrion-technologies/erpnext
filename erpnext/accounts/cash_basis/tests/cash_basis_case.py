@@ -140,6 +140,9 @@ class CashBasisTestCase(ERPNextTestSuite):
 	# Invariants of section 11.
 
 	def assert_invariants(self, to_date, from_date=None, fully_paid=False):
+		# Balance sheet accounts of invoice lines that convert like income (Andrion R7): a test
+		# that uses one names it in self.converted_accounts.
+		converted = set(getattr(self, "converted_accounts", ()))
 		rows = self.adjustments(to_date, from_date)
 		cumulative = self.adjustments(to_date)
 		accounts = frappe.get_all(
@@ -178,7 +181,7 @@ class CashBasisTestCase(ERPNextTestSuite):
 					# I3 for a deferred account: only the exception invoices keep their rows.
 					cash = flt(accrual.get(account, 0.0) + amount, PRECISION)
 					self.assertAlmostEqual(cash, deferred[account], places=PRECISION, msg=f"I3 {account}")
-				elif report_type != "Profit and Loss" and not is_party and account not in excluded:
+				elif report_type != "Profit and Loss" and not is_party and account not in excluded | converted:
 					self.assertAlmostEqual(amount, 0.0, places=PRECISION, msg=f"I3 {account} ({label})")
 			for account in deferred_accounts - set(totals):
 				cash = flt(accrual.get(account, 0.0), PRECISION)
@@ -187,7 +190,7 @@ class CashBasisTestCase(ERPNextTestSuite):
 				if details[account].account_type in ("Receivable", "Payable"):
 					party_total += amount
 				# A deferred account takes the place of the convertible line (phase 7).
-				if details[account].report_type == "Profit and Loss" or account in deferred_accounts:
+				if details[account].report_type == "Profit and Loss" or account in deferred_accounts | converted:
 					pl_total += amount
 			# I6: party adjustments are the negative of the P&L adjustments.
 			self.assertAlmostEqual(party_total, -pl_total, places=PRECISION, msg=f"I6 ({label})")
