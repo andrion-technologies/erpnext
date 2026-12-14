@@ -117,3 +117,22 @@ class TestAndrionCashRules(CashBasisTestCase):
 		self.assert_balances("2026-04-30", from_date="2026-04-06", cash={SALES: 100, SERVICE: 0})
 		self.assert_balances("2026-04-30", cash={SERVICE: -100, SALES: 100, DEBTORS: 0})
 		self.assert_invariants("2026-04-30")
+
+	def test_r5_a_customer_name_with_a_comma_still_converts(self):
+		"""R5: GL Entry 'against' is a comma-joined list, and customer names hold commas
+		('Example Holdings, LLC'). Splitting on commas lost the party, so the invoice failed
+		the proof rule and stayed accrual (every customer named 'Last, First' or '..., LLC')."""
+		import frappe
+
+		from erpnext.accounts.cash_basis.tests.vouchers import pay
+
+		name = "_Test Cash Basis Customer, LLC"
+		if not frappe.db.exists("Customer", name):
+			frappe.get_doc(
+				{"doctype": "Customer", "customer_name": name, "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}), "territory": frappe.db.get_value("Territory", {"is_group": 0})}
+			).insert()
+		invoice = make_sales_invoice("2026-03-01", [line(100)], customer=name)
+		pay(invoice, "2026-04-10", 100)
+		self.assertNotIn(invoice.name, self.exception_reasons())
+		self.assert_balances("2026-03-31", cash={SALES: 0})
+		self.assert_balances("2026-04-30", cash={SALES: -100})

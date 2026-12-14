@@ -12,7 +12,7 @@ from erpnext.accounts.cash_basis import exceptions as reasons
 from erpnext.accounts.cash_basis.obligations import (
 	CASH_ACCOUNT_TYPES,
 	PARTY_ACCOUNT_TYPES,
-	against_names,
+	against_has,
 	gl_amount,
 )
 
@@ -223,7 +223,7 @@ class SettlementBuilder:
 			account = self.ctx.accounts[row.account]
 			if account.account_type in PARTY_ACCOUNT_TYPES:
 				party_total += gl_amount(row)
-			elif account.report_type == "Profit and Loss" and obligation.party in against_names(row):
+			elif account.report_type == "Profit and Loss" and against_has(row, obligation.party):
 				contra_rows.append(row)
 			elif row.get("voucher_detail_no") in deferred_items.get(row.account, ()):
 				deferred_rows.append(row)
