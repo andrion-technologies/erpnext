@@ -185,7 +185,7 @@ def _get_non_invoice_gl_entries(company, from_date, to_date, filters, accounts_b
                 AND EXISTS (
                     SELECT 1
                     FROM `tabGL Entry` je_par
-                    INNER JOIN tabAccount ar_ap_acc
+                    INNER JOIN `tabAccount` ar_ap_acc
                         ON ar_ap_acc.name = je_par.account
                         AND ar_ap_acc.account_type = 'Payable'
                     WHERE je_par.voucher_no = gl.voucher_no
@@ -204,7 +204,7 @@ def _get_non_invoice_gl_entries(company, from_date, to_date, filters, accounts_b
                 AND EXISTS (
                     SELECT 1
                     FROM `tabGL Entry` je_par
-                    INNER JOIN tabAccount ar_ap_acc
+                    INNER JOIN `tabAccount` ar_ap_acc
                         ON ar_ap_acc.name = je_par.account
                         AND ar_ap_acc.account_type = 'Receivable'
                     WHERE je_par.voucher_no = gl.voucher_no
@@ -469,7 +469,7 @@ def _get_je_credit_payment_entries(company, from_date, to_date, filters, root_ty
     ar_ap_subquery = f"""
         SELECT je_par.voucher_no, SUM({je_par_net}) AS total_amount
         FROM `tabGL Entry` je_par
-        INNER JOIN tabAccount ar_ap_acc
+        INNER JOIN `tabAccount` ar_ap_acc
             ON ar_ap_acc.name = je_par.account AND ar_ap_acc.account_type = %(ar_ap_type)s
         WHERE je_par.voucher_type = 'Journal Entry'
           AND je_par.is_cancelled = 0
@@ -692,7 +692,7 @@ def _get_je_credit_settlement_ratios(company, as_of_date, is_income=False):
         f"""
         SELECT je_par.voucher_no, SUM({je_par_net}) AS total_amount
         FROM `tabGL Entry` je_par
-        INNER JOIN tabAccount ar_ap_acc
+        INNER JOIN `tabAccount` ar_ap_acc
             ON ar_ap_acc.name = je_par.account AND ar_ap_acc.account_type = %(ar_ap_type)s
         WHERE je_par.voucher_type = 'Journal Entry'
           AND je_par.is_cancelled = 0
