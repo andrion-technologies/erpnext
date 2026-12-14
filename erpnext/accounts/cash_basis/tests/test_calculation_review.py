@@ -118,8 +118,9 @@ class TestCashBasisReviewPoints(CashBasisTestCase):
 			],
 			cash_basis_treatment="Non-cash Adjustment",
 		)
-		# The Journal Entry also has its own row for B, with two parties: an exception.
-		self.assertEqual(self.exception_reasons()[journal.name], "multiple parties")
+		# Andrion R3: the Journal Entry's own row for B stays as posted (a journal entry is not an
+		# obligation), so it is no exception.
+		self.assertNotIn(journal.name, self.exception_reasons())
 		self.assert_balances(
 			"2026-04-30",
 			accrual={SALES: -100, WRITE_OFF: 40},

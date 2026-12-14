@@ -204,8 +204,9 @@ class TestCashBasisSettlements(CashBasisTestCase):
 		make_advance(
 			"Customer", CUSTOMER, "2026-04-10", 100, references=[("Journal Entry", journal.name, 100)]
 		)
-		self.assert_balances("2026-03-31", from_date="2026-03-01", accrual={SERVICE: -100}, cash={SERVICE: 0})
-		self.assert_balances("2026-04-30", from_date="2026-04-01", accrual={SERVICE: 0}, cash={SERVICE: -100})
+		# Andrion R3: the entry stays as posted on the cash basis, as in QuickBooks.
+		self.assert_balances("2026-03-31", from_date="2026-03-01", accrual={SERVICE: -100}, cash={SERVICE: -100})
+		self.assert_balances("2026-04-30", from_date="2026-04-01", accrual={SERVICE: 0}, cash={SERVICE: 0})
 
 	def test_cb20_journal_entry_with_two_parties_is_exception(self):
 		journal = make_journal_entry(
@@ -216,7 +217,8 @@ class TestCashBasisSettlements(CashBasisTestCase):
 				{"account": SERVICE, "credit": 100},
 			],
 		)
-		self.assertEqual(self.exception_reasons(), {journal.name: "multiple parties"})
+		# Andrion R3: a journal entry is not an obligation, so two parties are no exception.
+		self.assertEqual(self.exception_reasons(), {})
 		self.assert_balances("2026-03-31", accrual={SERVICE: -100}, cash={SERVICE: -100})
 
 	def test_cb23_invoice_discounting(self):

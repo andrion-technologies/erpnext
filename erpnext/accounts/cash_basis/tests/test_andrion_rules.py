@@ -10,7 +10,13 @@ firm's books (bba-firm) with QuickBooks' cash General Ledger.
 
 from erpnext.accounts.cash_basis.tests.cash_basis_case import CashBasisTestCase
 from erpnext.accounts.cash_basis.tests.fixtures import CUSTOMER, acc
-from erpnext.accounts.cash_basis.tests.vouchers import line, make_journal_entry, make_return, make_sales_invoice
+from erpnext.accounts.cash_basis.tests.vouchers import (
+	line,
+	make_advance,
+	make_journal_entry,
+	make_return,
+	make_sales_invoice,
+)
 
 SALES = acc("Sales")
 SERVICE = acc("Service")
@@ -57,4 +63,20 @@ class TestAndrionCashRules(CashBasisTestCase):
 		# Applied on 4/10: 40 of the invoice's Sales and the credit memo's 40 of Service.
 		self.assert_balances("2026-03-31", cash={SALES: 0, SERVICE: 0})
 		self.assert_balances("2026-04-30", cash={SALES: -40, SERVICE: 40, DEBTORS: -60 + 60})
+		self.assert_invariants("2026-04-30")
+
+	def test_r3_journal_entry_with_a_customer_line_stays_as_posted(self):
+		"""R3: QuickBooks' cash basis keeps a journal entry to A/R as posted: its income on its own
+		date, its receivable on the cash balance sheet, and a payment of it moves only cash and A/R."""
+		journal = make_journal_entry(
+			"2026-03-01",
+			[
+				{"account": DEBTORS, "debit": 100, "party_type": "Customer", "party": CUSTOMER},
+				{"account": SERVICE, "credit": 100},
+			],
+		)
+		self.assert_balances("2026-03-31", cash={SERVICE: -100, DEBTORS: 100})
+		make_advance("Customer", CUSTOMER, "2026-04-10", 100, references=[("Journal Entry", journal.name, 100)])
+		self.assert_balances("2026-04-30", from_date="2026-04-01", cash={SERVICE: 0})
+		self.assert_balances("2026-04-30", cash={SERVICE: -100, DEBTORS: 0})
 		self.assert_invariants("2026-04-30")
