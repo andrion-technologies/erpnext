@@ -174,7 +174,7 @@ class ObligationBuilder:
 				classes.deferral.append(row)
 			elif row.account in contra_accounts:
 				classes.self_contra.append(row)
-			elif party not in against_names(row):
+			elif not against_has(row, party):
 				classes.internal.append(row)
 			elif account.report_type == "Profit and Loss":
 				classes.convertible.append(row)
@@ -310,6 +310,26 @@ def get_expected_self_settlement(header) -> float:
 
 def against_names(row) -> set[str]:
 	return {name.strip() for name in (row.against or "").split(",") if name.strip()}
+
+
+def against_has(row, name) -> bool:
+	"""Whether 'against' (a comma-joined list) names this party or account as a whole entry.
+
+	Andrion R5 (second-brain#566): a name can hold a comma ('Mike White Investments, LLC'), so
+	splitting the list loses it. Match the name between list separators instead.
+	"""
+	if not name:
+		return False
+	against = row.against or ""
+	if name in against_names(row):
+		return True
+	start = 0
+	while (i := against.find(name, start)) != -1:
+		before, after = against[:i].rstrip(), against[i + len(name) :].lstrip()
+		if (not before or before.endswith(",")) and (not after or after.startswith(",")):
+			return True
+		start = i + 1
+	return False
 
 
 def group_lines(rows, dimension_fields) -> list[Line]:
